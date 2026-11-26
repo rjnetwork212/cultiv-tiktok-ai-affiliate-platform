@@ -140,27 +140,34 @@ class TikTokShopAffiliateClient
                     continue;
                 }
 
-                $product = AffiliateProduct::updateOrCreate(
-                    ['external_product_id' => (string) $item['id']],
-                    [
-                        'user_id' => $user->id,
-                        'social_account_id' => $account?->id,
-                        'source_platform' => 'tiktok_shop_api',
-                        'name' => (string) $item['title'],
-                        'category' => (string) ($item['category_name'] ?? $category ?? 'Tidak tersedia'),
-                        'seller_name' => isset($item['shop']['name']) ? (string) $item['shop']['name'] : null,
-                        'price' => isset($item['price']['amount']) ? (float) $item['price']['amount'] : null,
-                        'commission_amount' => isset($item['commission']['amount']) ? (float) $item['commission']['amount'] : null,
-                        'commission_rate' => isset($item['commission']['rate']) ? (float) $item['commission']['rate'] : null,
-                        'rating' => isset($item['rating']) ? (float) $item['rating'] : null,
-                        'sales_count' => isset($item['units_sold']) ? (int) $item['units_sold'] : null,
-                        'product_url' => isset($item['detail_link']) ? (string) $item['detail_link'] : null,
-                        'image_url' => isset($item['main_image_url']) ? (string) $item['main_image_url'] : null,
-                        'approval_status' => ProductApprovalStatus::DISCOVERED->value,
-                        'metadata' => ['raw_source' => 'tiktok_shop_affiliate_api', 'synced_keyword' => $keyword],
-                        'fetched_at' => now(),
-                    ]
-                );
+                $product = AffiliateProduct::firstOrNew([
+                    'user_id' => $user->id,
+                    'external_product_id' => (string) $item['id'],
+                ]);
+
+                $product->fill([
+                    'social_account_id' => $account?->id ?? $product->social_account_id,
+                    'source_platform' => 'tiktok_shop_api',
+                    'data_source_type' => 'official_api',
+                    'name' => (string) $item['title'],
+                    'category' => (string) ($item['category_name'] ?? $category ?? 'Tidak tersedia'),
+                    'seller_name' => isset($item['shop']['name']) ? (string) $item['shop']['name'] : null,
+                    'price' => isset($item['price']['amount']) ? (float) $item['price']['amount'] : null,
+                    'commission_amount' => isset($item['commission']['amount']) ? (float) $item['commission']['amount'] : null,
+                    'commission_rate' => isset($item['commission']['rate']) ? (float) $item['commission']['rate'] : null,
+                    'rating' => isset($item['rating']) ? (float) $item['rating'] : null,
+                    'sales_count' => isset($item['units_sold']) ? (int) $item['units_sold'] : null,
+                    'product_url' => isset($item['detail_link']) ? (string) $item['detail_link'] : null,
+                    'image_url' => isset($item['main_image_url']) ? (string) $item['main_image_url'] : null,
+                    'metadata' => ['raw_source' => 'tiktok_shop_affiliate_api', 'synced_keyword' => $keyword],
+                    'fetched_at' => now(),
+                ]);
+
+                if (! $product->exists || empty($product->approval_status)) {
+                    $product->approval_status = ProductApprovalStatus::DISCOVERED->value;
+                }
+
+                $product->save();
                 $saved[] = $product;
             }
 

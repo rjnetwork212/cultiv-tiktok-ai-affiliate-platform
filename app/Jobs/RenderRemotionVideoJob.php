@@ -8,6 +8,7 @@ use App\Models\VideoRenderJob;
 use App\Modules\ActivityLogs\ActivityLogger;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class RenderRemotionVideoJob implements ShouldQueue
@@ -39,11 +40,13 @@ class RenderRemotionVideoJob implements ShouldQueue
             'error_message' => null,
         ]);
 
-        $outputPath = storage_path('app/renders/project-' . $jobRecord->video_project_id . '.mp4');
+        $relOutputPath = 'renders/project-' . $jobRecord->video_project_id . '.mp4';
+        Storage::disk('local')->makeDirectory('renders');
+        $absOutputPath = Storage::disk('local')->path($relOutputPath);
         $res = $renderer->render(
             $jobRecord->project->composition_id,
             $jobRecord->project->composition_props ?? [],
-            $outputPath,
+            $absOutputPath,
         );
 
         if (! ($res['ok'] ?? false)) {
@@ -67,6 +70,16 @@ class RenderRemotionVideoJob implements ShouldQueue
             return;
         }
 
+        $reportedPath = $res['output_path'] ?? null;
+        $storedOutputPath = $relOutputPath;
+        if (is_string($reportedPath) && $reportedPath !== '' && $reportedPath !== $absOutputPath) {
+            $diskRoot = rtrim(str_replace('\\', '/', Storage::disk('local')->path('')), '/') . '/';
+            $normalizedReported = str_replace('\\', '/', $reportedPath);
+            $storedOutputPath = str_starts_with($normalizedReported, $diskRoot)
+                ? ltrim(substr($normalizedReported, strlen($diskRoot)), '/')
+                : $reportedPath;
+        }
+
         $jobRecord->update([
             'status' => WorkflowStatus::COMPLETED->value,
             'progress_percent' => 100,
@@ -74,7 +87,7 @@ class RenderRemotionVideoJob implements ShouldQueue
         ]);
         $jobRecord->project->update([
             'status' => WorkflowStatus::COMPLETED->value,
-            'output_video_path' => $res['output_path'] ?? $outputPath,
+            'output_video_path' => $storedOutputPath,
         ]);
     }
 

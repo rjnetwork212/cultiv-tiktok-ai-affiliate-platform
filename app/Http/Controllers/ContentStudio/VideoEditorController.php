@@ -114,7 +114,7 @@ class VideoEditorController extends Controller
             'subtitle_font_size' => ['nullable', 'integer', 'min:28', 'max:64'],
             'subtitle_highlight_color' => ['nullable', 'string', 'max:20'],
             'voiceover_volume' => ['nullable', 'numeric', 'min:0.1', 'max:1.5'],
-            'bg_music_asset_id' => ['nullable', 'integer', 'exists:media_assets,id'],
+            'bg_music_asset_id' => ['nullable', 'integer', 'exists:media_assets,id,deleted_at,NULL'],
             'bg_music_volume' => ['nullable', 'numeric', 'min:0', 'max:0.5'],
             'scenes' => ['nullable', 'array'],
             'scenes.*.id' => ['nullable', 'integer'],
@@ -122,7 +122,7 @@ class VideoEditorController extends Controller
             'scenes.*.title' => ['nullable', 'string', 'max:180'],
             'scenes.*.overlay_text' => ['nullable', 'string', 'max:400'],
             'scenes.*.narration_segment' => ['nullable', 'string', 'max:1500'],
-            'scenes.*.media_asset_id' => ['nullable', 'integer'],
+            'scenes.*.media_asset_id' => ['nullable', 'integer', 'exists:media_assets,id,deleted_at,NULL'],
             'scenes.*.duration_seconds' => ['nullable', 'numeric', 'min:1', 'max:45'],
             'scenes.*.motion_effect' => ['nullable', 'in:zoom_in,zoom_out,pan_left,pan_right,static'],
             'scenes.*.transition_type' => ['nullable', 'in:fade,slide,zoom,cut'],
@@ -133,21 +133,22 @@ class VideoEditorController extends Controller
             'subtitles.*.text' => ['nullable', 'string', 'max:250'],
         ]);
 
-        $userId = $request->user()->id;
         if (! empty($data['bg_music_asset_id'])) {
-            $bgAsset = MediaAsset::find($data['bg_music_asset_id']);
-            if ($bgAsset && (int) $bgAsset->user_id !== $userId) {
-                abort(403);
-            }
+            $bgAsset = MediaAsset::findOrFail($data['bg_music_asset_id']);
+            Gate::authorize('view', $bgAsset);
         }
         if (! empty($data['scenes'])) {
-            $assetIds = array_filter(array_column($data['scenes'], 'media_asset_id'));
+            $assetIds = array_values(array_unique(array_filter(
+                array_map(static fn ($id) => (int) $id, array_column($data['scenes'], 'media_asset_id'))
+            )));
             if (! empty($assetIds)) {
-                $foreignCount = MediaAsset::whereIn('id', $assetIds)
-                    ->where('user_id', '!=', $userId)
-                    ->count();
-                if ($foreignCount > 0) {
-                    abort(403);
+                $assets = MediaAsset::whereIn('id', $assetIds)->get()->keyBy('id');
+                foreach ($assetIds as $assetId) {
+                    $asset = $assets->get($assetId);
+                    if (! $asset) {
+                        abort(404);
+                    }
+                    Gate::authorize('view', $asset);
                 }
             }
         }
@@ -184,15 +185,7 @@ class VideoEditorController extends Controller
                 : back()->withErrors(['render' => $msg]);
         }
 
-        $activeJob = $project->renderJobs()
-            ->whereIn('status', [
-                RenderJobStatus::QUEUED->value,
-                RenderJobStatus::PREPARING->value,
-                RenderJobStatus::RENDERING->value,
-                RenderJobStatus::FINALIZING->value,
-            ])
-            ->latest()
-            ->first();
+        $activeJob = $this->findActiveRenderJob($project);
 
         if ($activeJob) {
             $msg = "Proses render #{$activeJob->id} sedang berjalan ({$activeJob->progress_percent}%). Tunggu selesai atau batalkan terlebih dahulu.";
@@ -239,6 +232,20 @@ class VideoEditorController extends Controller
 
         if ((int) $renderJob->video_project_id !== $project->id) {
             abort(404);
+        }
+
+        if (! in_array($renderJob->status, [
+            RenderJobStatus::FAILED->value,
+            RenderJobStatus::CANCELLED->value,
+        ], true)) {
+            return redirect()->route('content.editor.show', $project)
+                ->withErrors(['render' => "Job render #{$renderJob->id} berstatus '{$renderJob->status}' dan tidak dapat diulang."]);
+        }
+
+        $activeJob = $this->findActiveRenderJob($project, $renderJob->id);
+        if ($activeJob) {
+            return redirect()->route('content.editor.show', $project)
+                ->withErrors(['render' => "Proses render #{$activeJob->id} sedang berjalan ({$activeJob->progress_percent}%). Tunggu selesai atau batalkan terlebih dahulu."]);
         }
 
         $renderJob->update([
@@ -305,5 +312,22 @@ class VideoEditorController extends Controller
                 'updated_at' => $latest->updated_at?->timezone('Asia/Jakarta')->format('H:i:s'),
             ] : null,
         ]);
+    }
+
+    /**
+     * Find any active (non-terminal) render job on the project.
+     */
+    private function findActiveRenderJob(VideoProject $project, ?int $excludeJobId = null): ?VideoRenderJob
+    {
+        return $project->renderJobs()
+            ->when($excludeJobId !== null, fn ($q) => $q->where('id', '!=', $excludeJobId))
+            ->whereIn('status', [
+                RenderJobStatus::QUEUED->value,
+                RenderJobStatus::PREPARING->value,
+                RenderJobStatus::RENDERING->value,
+                RenderJobStatus::FINALIZING->value,
+            ])
+            ->latest()
+            ->first();
     }
 }

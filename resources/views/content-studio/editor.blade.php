@@ -257,7 +257,7 @@
                                         <input type="number" name="scenes[{{ $idx }}][scene_order]" min="1" value="{{ $scene->scene_order }}"
                                                class="w-14 rounded border border-slate-300 px-2 py-1 text-xs">
                                         <label class="text-[11px] text-slate-500">Durasi (d):</label>
-                                        <input type="number" step="0.5" min="1" max="45" name="scenes[{{ $idx }}][duration_seconds]" value="{{ $scene->duration_seconds }}"
+                                        <input type="number" step="0.01" min="1" max="45" name="scenes[{{ $idx }}][duration_seconds]" value="{{ $scene->duration_seconds }}"
                                                class="w-16 rounded border border-slate-300 px-2 py-1 text-xs">
                                     </div>
                                 </div>
@@ -343,11 +343,11 @@
                             <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 rounded px-2.5 py-1.5 border border-slate-200/80 text-xs">
                                 <input type="hidden" name="subtitles[{{ $sIdx }}][id]" value="{{ $seg->id }}">
                                 <div class="col-span-2">
-                                    <input type="number" step="0.1" min="0" name="subtitles[{{ $sIdx }}][start_seconds]" value="{{ $seg->start_seconds }}"
+                                    <input type="number" step="0.01" min="0" name="subtitles[{{ $sIdx }}][start_seconds]" value="{{ $seg->start_seconds }}"
                                            class="w-full rounded border border-slate-300 px-1.5 py-1 text-[11px]">
                                 </div>
                                 <div class="col-span-2">
-                                    <input type="number" step="0.1" min="0.2" name="subtitles[{{ $sIdx }}][end_seconds]" value="{{ $seg->end_seconds }}"
+                                    <input type="number" step="0.01" min="0.2" name="subtitles[{{ $sIdx }}][end_seconds]" value="{{ $seg->end_seconds }}"
                                            class="w-full rounded border border-slate-300 px-1.5 py-1 text-[11px]">
                                 </div>
                                 <div class="col-span-6">
@@ -384,7 +384,7 @@
                         </div>
                         <div>
                             <label class="block text-[11px] text-slate-600 mb-1">Volume Musik (Ducking, 0.0 – 0.5)</label>
-                            <input type="number" step="0.02" min="0" max="0.5" name="bg_music_volume" value="{{ $project->bg_music_volume ?? 0.15 }}"
+                            <input type="number" step="0.01" min="0" max="0.5" name="bg_music_volume" value="{{ $project->bg_music_volume ?? 0.15 }}"
                                    class="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs">
                         </div>
                     </div>

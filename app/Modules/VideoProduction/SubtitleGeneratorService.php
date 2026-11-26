@@ -29,20 +29,33 @@ class SubtitleGeneratorService
         }
 
         $totalDuration = max(3.0, $totalDurationSeconds);
+        $phraseCount = count($phrases);
         $wordCounts = array_map(fn (string $p) => max(1, count(preg_split('/\s+/', trim($p)) ?: [])), $phrases);
-        $sumWords = max(1, array_sum($wordCounts));
 
         $project->subtitles()->delete();
 
         $cursor = 0.0;
         $segments = collect();
+        $minDuration = ($phraseCount * 1.1 <= $totalDuration)
+            ? 1.1
+            : ($totalDuration / $phraseCount) * 0.6;
 
         foreach ($phrases as $idx => $phrase) {
-            $isLast = $idx === count($phrases) - 1;
-            $share = ($wordCounts[$idx] / $sumWords) * $totalDuration;
-            $end = $isLast ? round($totalDuration, 2) : round(min($totalDuration, $cursor + max(1.1, $share)), 2);
+            $isLast = $idx === $phraseCount - 1;
+            if ($isLast) {
+                $end = round($totalDuration, 2);
+            } else {
+                $remainingPhrases = $phraseCount - $idx;
+                $remainingDuration = max(0.0, $totalDuration - $cursor);
+                $remainingWords = max(1, array_sum(array_slice($wordCounts, $idx)));
+                $share = ($wordCounts[$idx] / $remainingWords) * $remainingDuration;
+                $maxAllowed = max(0.0, $remainingDuration - (($remainingPhrases - 1) * $minDuration));
+                $duration = min(max($minDuration, $share), $maxAllowed);
+                $end = round(min($totalDuration, $cursor + $duration), 2);
+            }
+
             if ($end <= $cursor) {
-                $end = round($cursor + 0.8, 2);
+                $end = round(min($totalDuration, $cursor + 0.01), 2);
             }
 
             $seg = SubtitleSegment::create([

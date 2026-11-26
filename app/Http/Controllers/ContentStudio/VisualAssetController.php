@@ -106,9 +106,9 @@ class VisualAssetController extends Controller
                 'mimes:jpg,jpeg,png,webp,mp4,mov,mp3,wav',
             ],
             'category_tag' => ['required', 'string', 'in:' . implode(',', array_keys(self::CATEGORY_TAGS))],
-            'generated_content_id' => ['nullable', 'integer', 'exists:generated_contents,id'],
-            'affiliate_product_id' => ['nullable', 'integer', 'exists:affiliate_products,id'],
-            'campaign_id' => ['nullable', 'integer', 'exists:campaigns,id'],
+            'generated_content_id' => ['nullable', 'integer', 'exists:generated_contents,id,deleted_at,NULL'],
+            'affiliate_product_id' => ['nullable', 'integer', 'exists:affiliate_products,id,deleted_at,NULL'],
+            'campaign_id' => ['nullable', 'integer', 'exists:campaigns,id,deleted_at,NULL'],
             'product_category_id' => ['nullable', 'integer', 'exists:product_categories,id'],
         ], [
             'asset_file.mimes' => 'Format file harus JPG, JPEG, PNG, WEBP, MP4, MOV, MP3, atau WAV.',
@@ -127,10 +127,19 @@ class VisualAssetController extends Controller
         $productId = null;
         if (! empty($data['affiliate_product_id'])) {
             $prod = AffiliateProduct::find($data['affiliate_product_id']);
-            if ($prod && $prod->user_id !== null && (int) $prod->user_id !== $request->user()->id) {
-                abort(403);
+            if ($prod) {
+                Gate::authorize('view', $prod);
             }
             $productId = $prod?->id;
+        }
+
+        $campaignId = null;
+        if (! empty($data['campaign_id'])) {
+            $campaign = Campaign::find($data['campaign_id']);
+            if ($campaign) {
+                Gate::authorize('view', $campaign);
+            }
+            $campaignId = $campaign?->id;
         }
 
         $file = $request->file('asset_file');
@@ -150,7 +159,7 @@ class VisualAssetController extends Controller
                 $data['category_tag'],
                 $contentId,
                 $productId,
-                isset($data['campaign_id']) ? (int) $data['campaign_id'] : null,
+                $campaignId,
                 isset($data['product_category_id']) ? (int) $data['product_category_id'] : null,
             );
         } catch (\Throwable $e) {
@@ -165,9 +174,9 @@ class VisualAssetController extends Controller
         Gate::authorize('update', $asset);
 
         $data = $request->validate([
-            'generated_content_id' => ['nullable', 'integer', 'exists:generated_contents,id'],
-            'affiliate_product_id' => ['nullable', 'integer', 'exists:affiliate_products,id'],
-            'campaign_id' => ['nullable', 'integer', 'exists:campaigns,id'],
+            'generated_content_id' => ['nullable', 'integer', 'exists:generated_contents,id,deleted_at,NULL'],
+            'affiliate_product_id' => ['nullable', 'integer', 'exists:affiliate_products,id,deleted_at,NULL'],
+            'campaign_id' => ['nullable', 'integer', 'exists:campaigns,id,deleted_at,NULL'],
             'product_category_id' => ['nullable', 'integer', 'exists:product_categories,id'],
             'category_tag' => ['nullable', 'string', 'in:' . implode(',', array_keys(self::CATEGORY_TAGS))],
             'display_order' => ['required', 'integer', 'min:1', 'max:999'],
@@ -183,8 +192,15 @@ class VisualAssetController extends Controller
 
         if (! empty($data['affiliate_product_id'])) {
             $prod = AffiliateProduct::find($data['affiliate_product_id']);
-            if ($prod && $prod->user_id !== null && (int) $prod->user_id !== $request->user()->id) {
-                abort(403);
+            if ($prod) {
+                Gate::authorize('view', $prod);
+            }
+        }
+
+        if (! empty($data['campaign_id'])) {
+            $campaign = Campaign::find($data['campaign_id']);
+            if ($campaign) {
+                Gate::authorize('view', $campaign);
             }
         }
 

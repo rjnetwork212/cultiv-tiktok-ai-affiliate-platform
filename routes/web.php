@@ -29,7 +29,9 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+});
 
+Route::middleware(['auth', 'can:access-studio'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Fase 2 — TikTok Official OAuth & Account Dashboard

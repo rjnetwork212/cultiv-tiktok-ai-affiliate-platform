@@ -72,7 +72,7 @@ class ContentResearchController extends Controller
     {
         $data = $request->validate([
             'product_category_id' => ['nullable', 'integer', 'exists:product_categories,id'],
-            'category' => ['nullable', 'string', 'max:120'],
+            'category' => ['nullable', 'string', 'max:80'],
             'subcategory' => ['nullable', 'string', 'max:120'],
             'product_name' => ['nullable', 'string', 'max:220'],
             'product_description' => ['nullable', 'string', 'max:3000'],
@@ -83,10 +83,10 @@ class ContentResearchController extends Controller
             'product_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:15360'],
             'manual_notes' => ['nullable', 'string', 'max:2000'],
             'topic_hint' => ['nullable', 'string', 'max:500'],
-            'target_audience' => ['required', 'string', 'max:200'],
-            'content_goal' => ['required', 'string', 'max:200'],
+            'target_audience' => ['required', 'string', 'max:180'],
+            'content_goal' => ['required', 'string', 'max:180'],
             'count' => ['required', 'integer', 'min:1', 'max:8'],
-            'affiliate_product_id' => ['nullable', 'integer', 'exists:affiliate_products,id'],
+            'affiliate_product_id' => ['nullable', 'integer', 'exists:affiliate_products,id,deleted_at,NULL'],
             'experience_mode' => ['nullable', 'in:research_based,first_hand'],
             'experience_usage' => ['nullable', 'string', 'max:1500'],
             'experience_pros' => ['nullable', 'string', 'max:1000'],
@@ -98,8 +98,8 @@ class ContentResearchController extends Controller
         $product = null;
         if (! empty($data['affiliate_product_id'])) {
             $product = AffiliateProduct::find($data['affiliate_product_id']);
-            if ($product && $product->user_id !== null && (int) $product->user_id !== $request->user()->id) {
-                abort(403);
+            if ($product) {
+                Gate::authorize('view', $product);
             }
         }
 
@@ -160,7 +160,7 @@ class ContentResearchController extends Controller
     public function createCategory(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:100'],
+            'name' => ['required', 'string', 'min:2', 'max:80'],
             'parent_id' => ['nullable', 'integer', 'exists:product_categories,id'],
             'theme_preset' => ['nullable', 'string', 'in:tech_dark,fashion_editorial,beauty_soft,health_clean,home_warm,auto_carbon,sports_energy,food_terracotta,botanical_green,neutral_studio'],
         ]);

@@ -110,7 +110,7 @@ class ContentScriptController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:220'],
             'product_category_id' => ['nullable', 'integer', 'exists:product_categories,id'],
-            'category' => ['nullable', 'string', 'max:120'],
+            'category' => ['nullable', 'string', 'max:80'],
             'subcategory' => ['nullable', 'string', 'max:120'],
             'content_format' => ['nullable', 'string', 'in:' . implode(',', ContentFormatType::values())],
             'marketing_angle' => ['nullable', 'string', 'in:' . implode(',', MarketingAngleType::values())],
@@ -119,12 +119,12 @@ class ContentScriptController extends Controller
             'experience_pros' => ['nullable', 'string', 'max:1000'],
             'experience_cons' => ['nullable', 'string', 'max:1000'],
             'experience_results' => ['nullable', 'string', 'max:1000'],
-            'target_audience' => ['required', 'string', 'max:200'],
+            'target_audience' => ['required', 'string', 'max:180'],
             'narration_style' => ['required', 'string', 'in:' . implode(',', array_keys(AIScriptGeneratorService::NARRATION_STYLES))],
             'duration_seconds' => ['required', 'integer', 'in:15,30,45,60,90'],
-            'content_idea_id' => ['nullable', 'integer', 'exists:content_ideas,id'],
-            'affiliate_product_id' => ['nullable', 'integer', 'exists:affiliate_products,id'],
-            'campaign_id' => ['nullable', 'integer', 'exists:campaigns,id'],
+            'content_idea_id' => ['nullable', 'integer', 'exists:content_ideas,id,deleted_at,NULL'],
+            'affiliate_product_id' => ['nullable', 'integer', 'exists:affiliate_products,id,deleted_at,NULL'],
+            'campaign_id' => ['nullable', 'integer', 'exists:campaigns,id,deleted_at,NULL'],
             'preferred_provider' => ['nullable', 'string', 'in:openrouter,google_gemini'],
         ]);
 
@@ -139,8 +139,16 @@ class ContentScriptController extends Controller
         $product = null;
         if (! empty($data['affiliate_product_id'])) {
             $product = AffiliateProduct::find($data['affiliate_product_id']);
-            if ($product && $product->user_id !== null && (int) $product->user_id !== $request->user()->id) {
-                abort(403);
+            if ($product) {
+                Gate::authorize('view', $product);
+            }
+        }
+
+        $campaign = null;
+        if (! empty($data['campaign_id'])) {
+            $campaign = Campaign::find($data['campaign_id']);
+            if ($campaign) {
+                Gate::authorize('view', $campaign);
             }
         }
 
@@ -175,7 +183,7 @@ class ContentScriptController extends Controller
             $data['marketing_angle'] ?? null,
             $data['experience_mode'] ?? 'research_based',
             $expNotes,
-            isset($data['campaign_id']) ? (int) $data['campaign_id'] : null,
+            $campaign?->id,
         );
 
         if (! ($result['ok'] ?? false)) {

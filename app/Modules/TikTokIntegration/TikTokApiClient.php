@@ -4,7 +4,9 @@ namespace App\Modules\TikTokIntegration;
 
 use App\Models\SocialAccount;
 use App\Modules\ActivityLogs\ActivityLogger;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class TikTokApiClient
 {
@@ -125,11 +127,13 @@ class TikTokApiClient
                 }
             }
 
-            $handle = ! empty($user['username'])
-                ? '@' . ltrim((string) $user['username'], '@')
-                : ($account->handle ?: '@plant.coaction');
+            $handle = $this->resolveSafeHandle(
+                $account,
+                ! empty($user['username']) ? (string) $user['username'] : null,
+                isset($user['open_id']) ? (string) $user['open_id'] : $account->external_account_id,
+            );
 
-            $account->update([
+            $attributes = [
                 'external_account_id' => $user['open_id'] ?? $account->external_account_id,
                 'display_name' => $user['display_name'] ?? $account->display_name,
                 'avatar_url' => $user['avatar_url'] ?? $account->avatar_url,
@@ -138,7 +142,28 @@ class TikTokApiClient
                 'status' => 'connected',
                 'last_synced_at' => now(),
                 'last_error' => null,
-            ]);
+            ];
+
+            try {
+                $account->update($attributes);
+            } catch (QueryException $e) {
+                $fallbackHandle = $this->generateUniqueFallbackHandle(
+                    $account,
+                    isset($user['open_id']) ? (string) $user['open_id'] : $account->external_account_id,
+                );
+                $attributes['handle'] = $fallbackHandle;
+                $handle = $fallbackHandle;
+
+                try {
+                    $account->update($attributes);
+                } catch (QueryException $retryException) {
+                    $safeErr = 'Gagal menyimpan pembaruan profil TikTok karena konflik data akun: ' . $this->logger->redact($retryException->getMessage());
+                    $account->update(['last_error' => $safeErr]);
+                    $this->logger->log('tiktok_integration', 'sync_account_db_conflict', $safeErr, 'error', ['social_account_id' => $account->id]);
+
+                    return ['ok' => false, 'status' => 'persistence_error', 'message' => $safeErr];
+                }
+            }
 
             $this->logger->log(
                 'tiktok_integration',
@@ -163,5 +188,53 @@ class TikTokApiClient
 
             return ['ok' => false, 'status' => 'network_error', 'message' => $safeErr];
         }
+    }
+
+    /**
+     * Resolve a handle that will not collide with the global unique(platform, handle) constraint.
+     */
+    private function resolveSafeHandle(SocialAccount $account, ?string $username, ?string $openId): string
+    {
+        $desired = $username !== null && trim($username) !== ''
+            ? '@' . ltrim(trim($username), '@')
+            : ($account->handle ?: '@plant.coaction');
+
+        if (! $this->handleExistsOnOtherAccount($account, $desired)) {
+            return $desired;
+        }
+
+        if (! empty($account->handle) && $account->handle !== $desired && ! $this->handleExistsOnOtherAccount($account, $account->handle)) {
+            return $account->handle;
+        }
+
+        return $this->generateUniqueFallbackHandle($account, $openId, $desired);
+    }
+
+    private function generateUniqueFallbackHandle(SocialAccount $account, ?string $openId, ?string $preferredBase = null): string
+    {
+        if ($preferredBase !== null && $preferredBase !== '' && $preferredBase !== '@plant.coaction') {
+            $base = Str::limit($preferredBase, 100, '');
+        } else {
+            $rawSuffix = trim((string) ($openId ?? ''));
+            $base = '@tiktok-' . ($rawSuffix !== '' ? Str::limit($rawSuffix, 16, '') : Str::lower(Str::random(10)));
+        }
+
+        $suffix = $account->exists ? (string) $account->id : Str::lower(Str::random(6));
+        $candidate = Str::limit($base, 100, '') . '-' . $suffix;
+
+        while ($this->handleExistsOnOtherAccount($account, $candidate)) {
+            $candidate = Str::limit($base, 100, '') . '-' . Str::lower(Str::random(6));
+        }
+
+        return $candidate;
+    }
+
+    private function handleExistsOnOtherAccount(SocialAccount $account, string $handle): bool
+    {
+        return SocialAccount::withTrashed()
+            ->where('platform', $account->platform ?: 'tiktok')
+            ->where('handle', $handle)
+            ->when($account->exists, fn ($q) => $q->where('id', '!=', $account->id))
+            ->exists();
     }
 }

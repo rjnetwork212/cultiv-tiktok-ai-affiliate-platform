@@ -212,18 +212,18 @@ Nilai `marketing_angle` pilih dari: problem_solving, feature_focused, price_valu
 PROMPT;
 
         $facts = [
-            'nama_produk' => $input['product_name'] ?: 'Tidak spesifik (riset topik kategori)',
+            'nama_produk' => ($input['product_name'] ?? null) ?: 'Tidak spesifik (riset topik kategori)',
             'kategori' => $categoryName,
             'subkategori' => $subcategory ?: 'Tidak tersedia',
-            'deskripsi_produk' => $input['product_description'] ?: 'Tidak tersedia',
-            'keunggulan_input' => $input['product_advantages'] ?: 'Tidak tersedia',
-            'harga' => $input['price'] !== null && $input['price'] !== '' ? 'Rp' . number_format((float) $input['price'], 0, ',', '.') : 'Tidak tersedia',
-            'informasi_komisi' => $input['commission_info'] ?: 'Tidak tersedia',
-            'target_audiens' => $input['target_audience'] ?: 'Pengguna TikTok Indonesia sesuai kategori',
-            'tujuan_konten' => $input['content_goal'] ?: 'Edukasi & konversi affiliate jujur',
-            'url_produk' => $input['product_url'] ?: 'Tidak tersedia (jangan diasumsikan dapat di-scrape)',
+            'deskripsi_produk' => ($input['product_description'] ?? null) ?: 'Tidak tersedia',
+            'keunggulan_input' => ($input['product_advantages'] ?? null) ?: 'Tidak tersedia',
+            'harga' => isset($input['price']) && $input['price'] !== '' ? 'Rp' . number_format((float) $input['price'], 0, ',', '.') : 'Tidak tersedia',
+            'informasi_komisi' => ($input['commission_info'] ?? null) ?: 'Tidak tersedia',
+            'target_audiens' => ($input['target_audience'] ?? null) ?: 'Pengguna TikTok Indonesia sesuai kategori',
+            'tujuan_konten' => ($input['content_goal'] ?? null) ?: 'Edukasi & konversi affiliate jujur',
+            'url_produk' => ($input['product_url'] ?? null) ?: 'Tidak tersedia (jangan diasumsikan dapat di-scrape)',
             'foto_produk_tersedia' => ! empty($input['has_product_image']) ? 'Ya (diunggah manual oleh pengguna)' : 'Tidak tersedia',
-            'informasi_tambahan_manual' => $input['manual_notes'] ?: 'Tidak ada',
+            'informasi_tambahan_manual' => ($input['manual_notes'] ?? null) ?: 'Tidak ada',
             'jumlah_ide_diminta' => $count,
         ];
 

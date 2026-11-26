@@ -284,7 +284,7 @@ class TikTokOAuthService
         $tokenBody = [
             'client_key' => trim((string) config('affiliate_ai.tiktok.client_key')),
             'client_secret' => trim((string) config('affiliate_ai.tiktok.client_secret')),
-            'code' => urldecode($code),
+            'code' => $code,
             'grant_type' => 'authorization_code',
             'redirect_uri' => $redirectUri,
         ];
@@ -333,22 +333,24 @@ class TikTokOAuthService
             $expiresIn = max(60, (int) ($payload['expires_in'] ?? 86400));
             $refreshExpiresIn = ! empty($payload['refresh_expires_in']) ? (int) $payload['refresh_expires_in'] : null;
 
+            $isAdminOrOwner = in_array($user->role, ['owner', 'admin'], true);
+
             $account = SocialAccount::where('platform', 'tiktok')
-                ->where(function ($q) use ($user, $payload) {
+                ->where(function ($q) use ($user, $isAdminOrOwner) {
                     $q->where('user_id', $user->id);
-                    if (! empty($payload['open_id'])) {
-                        $q->orWhere('external_account_id', (string) $payload['open_id']);
+                    if ($isAdminOrOwner) {
+                        $q->orWhere(function ($q2) {
+                            $q2->whereNull('user_id')->where('handle', '@plant.coaction');
+                        });
                     }
-                    $q->orWhere(function ($q2) {
-                        $q2->whereNull('user_id')->where('handle', '@plant.coaction');
-                    });
                 })
+                ->orderByRaw('CASE WHEN user_id IS NOT NULL THEN 0 ELSE 1 END')
                 ->first();
 
             if (! $account) {
                 $account = new SocialAccount([
                     'platform' => 'tiktok',
-                    'handle' => '@plant.coaction',
+                    'handle' => $this->resolvePlaceholderHandle($payload['open_id'] ?? null, $isAdminOrOwner),
                 ]);
             }
 
@@ -543,5 +545,44 @@ class TikTokOAuthService
         $this->logger->log('tiktok_oauth', 'account_disconnected', "Koneksi akun TikTok {$account->handle} telah diputus dan token lokal dihapus.", 'info', ['social_account_id' => $account->id], SocialAccount::class, $account->id);
 
         return ['ok' => true, 'message' => 'Akun TikTok berhasil diputus dan seluruh token lokal telah dihapus.'];
+    }
+
+    /**
+     * Resolve a collision-free placeholder handle when creating a new SocialAccount.
+     */
+    private function resolvePlaceholderHandle(mixed $openId, bool $allowBrandDefault): string
+    {
+        if (
+            $allowBrandDefault
+            && ! SocialAccount::withTrashed()
+                ->where('platform', 'tiktok')
+                ->where('handle', '@plant.coaction')
+                ->exists()
+        ) {
+            return '@plant.coaction';
+        }
+
+        $rawSuffix = trim((string) ($openId ?? ''));
+        $suffix = $rawSuffix !== ''
+            ? Str::limit($rawSuffix, 16, '')
+            : Str::lower(Str::random(10));
+
+        $candidate = '@tiktok-' . $suffix;
+
+        if (! SocialAccount::withTrashed()
+            ->where('platform', 'tiktok')
+            ->where('handle', $candidate)
+            ->exists()) {
+            return $candidate;
+        }
+
+        do {
+            $candidate = '@tiktok-' . Str::limit($suffix, 12, '') . '-' . Str::lower(Str::random(6));
+        } while (SocialAccount::withTrashed()
+            ->where('platform', 'tiktok')
+            ->where('handle', $candidate)
+            ->exists());
+
+        return $candidate;
     }
 }

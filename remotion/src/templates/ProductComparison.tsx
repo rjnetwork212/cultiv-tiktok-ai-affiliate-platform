@@ -78,7 +78,7 @@ export const ProductComparison: React.FC<UniversalVideoProps> = (props) => {
           </Sequence>
         );
       })}
-      <SubtitleOverlay subtitles={props.subtitles} styleConfig={{ ...props.subtitleStyle, highlightColor: theme.accentColor }} />
+      <SubtitleOverlay subtitles={props.subtitles} styleConfig={{ ...props.subtitleStyle, highlightColor: props.subtitleStyle.highlightColor || theme.accentColor }} />
       <AudioTrack voiceoverPath={props.voiceoverPath} voiceoverVolume={props.voiceoverVolume} bgMusicPath={props.bgMusicPath} bgMusicVolume={props.bgMusicVolume} />
     </AbsoluteFill>
   );

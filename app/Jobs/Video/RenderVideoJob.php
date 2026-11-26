@@ -6,6 +6,7 @@ use App\Enums\RenderJobStatus;
 use App\Models\VideoRenderJob;
 use App\Modules\ActivityLogs\ActivityLogger;
 use App\Modules\VideoProduction\RemotionVideoRenderer;
+use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -16,7 +17,9 @@ class RenderVideoJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 2;
+    public int $tries = 150;
+
+    public int $maxExceptions = 2;
 
     public int $timeout = 660;
 
@@ -27,10 +30,21 @@ class RenderVideoJob implements ShouldQueue
         public readonly int $renderJobId,
     ) {}
 
+    public function retryUntil(): DateTimeInterface
+    {
+        return now()->addMinutes(45);
+    }
+
     public function handle(RemotionVideoRenderer $renderer, ActivityLogger $logger): void
     {
         $renderJob = VideoRenderJob::with('project')->find($this->renderJobId);
-        if (! $renderJob || ! $renderJob->project || $renderJob->status === RenderJobStatus::CANCELLED->value) {
+        if (! $renderJob || ! $renderJob->project) {
+            return;
+        }
+
+        if ($renderJob->status === RenderJobStatus::CANCELLED->value) {
+            CleanupTemporaryAssetsJob::dispatch($renderJob->id);
+
             return;
         }
 
@@ -68,6 +82,12 @@ class RenderVideoJob implements ShouldQueue
                 },
             );
 
+            if ($renderJob->fresh()?->status === RenderJobStatus::CANCELLED->value) {
+                CleanupTemporaryAssetsJob::dispatch($renderJob->id);
+
+                return;
+            }
+
             if (! ($res['ok'] ?? false)) {
                 throw new \RuntimeException($res['message'] ?? 'Rendering Remotion gagal.');
             }
@@ -90,13 +110,15 @@ class RenderVideoJob implements ShouldQueue
         $job = VideoRenderJob::with('project')->find($this->renderJobId);
         $safeErr = app(ActivityLogger::class)->redact($e->getMessage());
         if ($job) {
-            $job->update([
-                'status' => RenderJobStatus::FAILED->value,
-                'stage' => 'render_failed',
-                'error_message' => $safeErr,
-                'completed_at' => now(),
-            ]);
-            $job->project?->update(['status' => RenderJobStatus::FAILED->value]);
+            if ($job->status !== RenderJobStatus::CANCELLED->value) {
+                $job->update([
+                    'status' => RenderJobStatus::FAILED->value,
+                    'stage' => 'render_failed',
+                    'error_message' => $safeErr,
+                    'completed_at' => now(),
+                ]);
+                $job->project?->update(['status' => RenderJobStatus::FAILED->value]);
+            }
             CleanupTemporaryAssetsJob::dispatch($job->id);
         }
 

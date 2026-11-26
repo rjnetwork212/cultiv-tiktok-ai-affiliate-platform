@@ -265,7 +265,7 @@ class GeminiTTSProvider implements TextToSpeechInterface
             return ['ok' => false, 'message' => "Voice '{$voiceName}' tidak termasuk dalam daftar prebuilt voice resmi Gemini TTS."];
         }
 
-        $styleInstruction = trim((string) ($options['style_instruction'] ?? $meta['style_instruction'] ?? ''));
+        $styleInstruction = trim((string) ($options['style_instruction'] ?? $options['style_prompt'] ?? $meta['style_instruction'] ?? ''));
         $pacePreset = (string) ($options['pace_preset'] ?? $meta['pace_preset'] ?? 'normal');
         $paceCue = match ($pacePreset) {
             'slow' => 'dengan tempo agak pelan dan tenang',

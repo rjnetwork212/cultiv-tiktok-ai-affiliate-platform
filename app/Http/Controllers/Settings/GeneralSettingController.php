@@ -76,6 +76,8 @@ class GeneralSettingController extends Controller
 
     public function activityLogs(): View
     {
+        Gate::authorize('manage-providers');
+
         return view('modules.activity-logs', [
             'logs' => ActivityLog::with('user')->latest('created_at')->paginate(25),
         ]);

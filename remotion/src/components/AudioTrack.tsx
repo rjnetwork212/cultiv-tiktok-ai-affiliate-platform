@@ -17,9 +17,11 @@ export const AudioTrack: React.FC<AudioTrackProps> = ({
   const { durationInFrames, fps } = useVideoConfig();
   const fadeFrames = Math.min(Math.round(fps * 0.4), Math.floor(durationInFrames / 4));
 
-  const duckedMusicVolume = voiceoverPath
-    ? Math.min(0.22, Math.max(0.05, bgMusicVolume * 0.55))
-    : Math.min(0.5, Math.max(0.05, bgMusicVolume));
+  const duckedMusicVolume = bgMusicVolume <= 0
+    ? 0
+    : voiceoverPath
+      ? Math.min(0.22, Math.max(0.05, bgMusicVolume * 0.55))
+      : Math.min(0.5, Math.max(0.05, bgMusicVolume));
 
   return (
     <>
@@ -38,7 +40,7 @@ export const AudioTrack: React.FC<AudioTrackProps> = ({
           }}
         />
       )}
-      {bgMusicPath && (
+      {bgMusicPath && bgMusicVolume > 0 && (
         <Audio
           src={staticFile(bgMusicPath)}
           loop

@@ -34,7 +34,7 @@ class GeminiProvider implements AIProviderInterface
                 'driver' => 'google_gemini',
                 'base_url' => config('affiliate_ai.ai.google_gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'),
                 'is_active' => true,
-                'is_default' => false,
+                'is_default' => ! AiProvider::where('is_default', true)->exists() && config('affiliate_ai.ai.default_provider', 'openrouter') === 'google_gemini',
                 'connection_status' => 'not_configured',
                 'settings' => [
                     'timeout' => (int) config('affiliate_ai.ai.google_gemini.timeout', 30),

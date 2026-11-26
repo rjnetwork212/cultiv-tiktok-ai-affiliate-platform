@@ -46,11 +46,15 @@ class AffiliateDashboardController extends Controller
 
     public function products(Request $request): View
     {
-        $statusFilter = $request->query('status');
+        $rawStatus = $request->query('status');
+        $statusCandidate = is_string($rawStatus) ? trim($rawStatus) : '';
+        $statusFilter = in_array($statusCandidate, ProductApprovalStatus::values(), true)
+            ? $statusCandidate
+            : '';
         $categoryFilter = $request->integer('category_id');
         $user = $request->user();
 
-        $products = $this->researchService->listProductsForUser($user, $statusFilter ?: null);
+        $products = $this->researchService->listProductsForUser($user, $statusFilter !== '' ? $statusFilter : null);
         if ($categoryFilter > 0) {
             $products = $products->where('product_category_id', $categoryFilter)->values();
         }

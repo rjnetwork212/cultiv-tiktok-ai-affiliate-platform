@@ -2,6 +2,7 @@
 
 namespace App\Modules\Dashboard;
 
+use App\Enums\ContentPipelineStatus;
 use App\Enums\WorkflowStatus;
 use App\Models\ActivityLog;
 use App\Models\AffiliateProduct;
@@ -54,7 +55,15 @@ class DashboardMetricsService
         return [
             'counts' => [
                 'content_ideas' => ContentIdea::count(),
-                'draft_contents' => GeneratedContent::where('status', WorkflowStatus::DRAFT->value)->count(),
+                'draft_contents' => GeneratedContent::whereIn('status', [
+                    ContentPipelineStatus::IDEA->value,
+                    ContentPipelineStatus::SCRIPT_DRAFT->value,
+                    ContentPipelineStatus::VOICEOVER_READY->value,
+                    ContentPipelineStatus::READY_TO_RENDER->value,
+                    ContentPipelineStatus::RENDERING->value,
+                    ContentPipelineStatus::VIDEO_READY->value,
+                    WorkflowStatus::DRAFT->value,
+                ])->count(),
                 'pending_approval' => GeneratedContent::where('status', WorkflowStatus::PENDING_APPROVAL->value)->count(),
                 'rendered_videos' => VideoProject::where('status', WorkflowStatus::COMPLETED->value)->count(),
                 'scheduled_publications' => PublishingSchedule::where('status', WorkflowStatus::SCHEDULED->value)->count(),

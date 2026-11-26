@@ -24,7 +24,17 @@ class FinalizeVideoJob implements ShouldQueue
     public function handle(RemotionVideoRenderer $renderer, ActivityLogger $logger): void
     {
         $renderJob = VideoRenderJob::with('project.content')->find($this->renderJobId);
-        if (! $renderJob || ! $renderJob->project || ! $renderJob->output_file_path) {
+        if (! $renderJob || ! $renderJob->project) {
+            return;
+        }
+
+        if ($renderJob->status === RenderJobStatus::CANCELLED->value) {
+            CleanupTemporaryAssetsJob::dispatch($renderJob->id);
+
+            return;
+        }
+
+        if (! $renderJob->output_file_path) {
             return;
         }
 
@@ -48,6 +58,12 @@ class FinalizeVideoJob implements ShouldQueue
         $thumbRel = "renders/thumbnails/project-{$renderJob->video_project_id}-job-{$renderJob->id}.jpg";
         $disk->makeDirectory('renders/thumbnails');
         $thumbOk = $renderer->extractThumbnail($absMp4, $disk->path($thumbRel));
+
+        if ($renderJob->fresh()?->status === RenderJobStatus::CANCELLED->value) {
+            CleanupTemporaryAssetsJob::dispatch($renderJob->id);
+
+            return;
+        }
 
         $renderJob->update([
             'status' => RenderJobStatus::COMPLETED->value,

@@ -341,7 +341,8 @@ class VideoProjectService
 
     private function seedInitialScenes(VideoProject $project, GeneratedContent $content, float $totalDuration): void
     {
-        $suggested = is_array($content->suggested_visual_scenes) ? $content->suggested_visual_scenes : [];
+        $rawSuggested = is_array($content->suggested_visual_scenes) ? $content->suggested_visual_scenes : [];
+        $suggested = array_values(array_filter($rawSuggested, static fn ($item): bool => is_array($item)));
         if (empty($suggested)) {
             $suggested = [
                 ['scene_order' => 1, 'title' => 'Hook', 'overlay_text' => $content->hook ?: $content->title, 'narration_segment' => $content->hook ?: $content->title, 'visual_recommendation' => 'Close-up utama produk atau konteks masalah'],

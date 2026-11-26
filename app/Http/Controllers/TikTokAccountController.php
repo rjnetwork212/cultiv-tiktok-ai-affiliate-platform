@@ -65,12 +65,18 @@ class TikTokAccountController extends Controller
 
     public function callback(Request $request): RedirectResponse
     {
+        $queryString = static function (string $key) use ($request): ?string {
+            $value = $request->query($key);
+
+            return is_string($value) && $value !== '' ? $value : null;
+        };
+
         $res = $this->oauth->handleCallback(
             $request->user(),
-            $request->query('code'),
-            $request->query('state'),
-            $request->query('error'),
-            $request->query('error_description'),
+            $queryString('code'),
+            $queryString('state'),
+            $queryString('error'),
+            $queryString('error_description'),
         );
 
         if (! $res['ok']) {

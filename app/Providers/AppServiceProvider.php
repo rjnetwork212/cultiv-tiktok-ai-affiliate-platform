@@ -7,6 +7,7 @@ use App\Contracts\SocialPlatformInterface;
 use App\Contracts\TextToSpeechInterface;
 use App\Contracts\VideoRendererInterface;
 use App\Models\AffiliateProduct;
+use App\Models\Campaign;
 use App\Models\ContentIdea;
 use App\Models\GeneratedContent;
 use App\Models\MediaAsset;
@@ -46,6 +47,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(SocialAccount::class, TikTokAccountPolicy::class);
         Gate::policy(AffiliateProduct::class, AffiliateProductPolicy::class);
+        Gate::policy(Campaign::class, ContentStudioPolicy::class);
         Gate::policy(ContentIdea::class, ContentStudioPolicy::class);
         Gate::policy(GeneratedContent::class, ContentStudioPolicy::class);
         Gate::policy(MediaAsset::class, ContentStudioPolicy::class);

@@ -191,6 +191,12 @@ class PrepareVideoCompositionJob implements ShouldQueue
             ],
         ];
 
+        if ($renderJob->fresh()?->status === RenderJobStatus::CANCELLED->value) {
+            CleanupTemporaryAssetsJob::dispatch($renderJob->id);
+
+            return;
+        }
+
         $project->update(['composition_props' => $props]);
         $renderJob->update([
             'stage' => 'composition_ready',
@@ -207,13 +213,16 @@ class PrepareVideoCompositionJob implements ShouldQueue
     {
         $job = VideoRenderJob::with('project')->find($this->renderJobId);
         if ($job) {
-            $job->update([
-                'status' => RenderJobStatus::FAILED->value,
-                'stage' => 'prepare_failed',
-                'error_message' => app(ActivityLogger::class)->redact($e->getMessage()),
-                'completed_at' => now(),
-            ]);
-            $job->project?->update(['status' => RenderJobStatus::FAILED->value]);
+            if ($job->status !== RenderJobStatus::CANCELLED->value) {
+                $job->update([
+                    'status' => RenderJobStatus::FAILED->value,
+                    'stage' => 'prepare_failed',
+                    'error_message' => app(ActivityLogger::class)->redact($e->getMessage()),
+                    'completed_at' => now(),
+                ]);
+                $job->project?->update(['status' => RenderJobStatus::FAILED->value]);
+            }
+            CleanupTemporaryAssetsJob::dispatch($job->id);
         }
     }
 }

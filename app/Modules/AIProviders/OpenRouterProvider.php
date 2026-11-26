@@ -33,7 +33,7 @@ class OpenRouterProvider implements AIProviderInterface
                 'driver' => 'openrouter',
                 'base_url' => config('affiliate_ai.ai.openrouter.base_url', 'https://openrouter.ai/api/v1'),
                 'is_active' => true,
-                'is_default' => ! AiProvider::where('is_default', true)->exists(),
+                'is_default' => ! AiProvider::where('is_default', true)->exists() && config('affiliate_ai.ai.default_provider', 'openrouter') === 'openrouter',
                 'connection_status' => 'not_configured',
                 'settings' => [
                     'timeout' => config('affiliate_ai.ai.openrouter.timeout', 30),
